@@ -1,7 +1,7 @@
 plugin:
   name: nextcloud
   org: sokel
-  version: v0.1.1
+  version: v0.1.2
   label: Nextcloud
   desc: Read, upload, download and organize files on a self-hosted Nextcloud service
   doc: README.md
@@ -221,7 +221,7 @@ operations:
 deployment:
   targets:
   - kind: container
-    ref: ghcr.io/sokel-dev/sokel-plugin-nextcloud:0.1.1@sha256:10c99de5397a36b9ac363e1714c666366a4c2d0927436cc6daaebf8b0e21d409
+    ref: ghcr.io/sokel-dev/sokel-plugin-nextcloud:0.1.2@sha256:816aa9f92932b8734c1b38c2dfa4c933966504af32a738d36828ed4a022015ca
   env:
   - name: SOKEL_NEXTCLOUD_URL
     desc: HTTP(S) installation root for your self-hosted Nextcloud service.
