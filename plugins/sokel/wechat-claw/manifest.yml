@@ -4,7 +4,7 @@ plugin:
   label: 微信 ClawBot
   name: wechat-claw
   org: sokel
-  version: v1.0.4
+  version: v1.0.5
 credential:
   auth:
     kind: qr
@@ -127,4 +127,4 @@ operations:
 deployment:
   targets:
   - kind: container
-    ref: ghcr.io/sokel-dev/sokel-plugin-wechat-claw:1.0.4@sha256:57c2b62802b31f0397b605c46934e7f3eb1525917e5327c6e191b7864e850b6d
+    ref: ghcr.io/sokel-dev/sokel-plugin-wechat-claw:1.0.5@sha256:31da4a1cf2ab60943f16e1eabcca441d65d75e6e3713c64fe0639de1db31f580
