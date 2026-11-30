@@ -1,7 +1,7 @@
 plugin:
   name: gotenberg
   org: sokel
-  version: v0.1.1
+  version: v0.1.2
   label: Gotenberg
   desc: Convert HTML and office documents to PDF and merge platform PDF files with a self-hosted Gotenberg service
   doc: README.md
@@ -102,4 +102,4 @@ deployment:
     required: true
   targets:
   - kind: container
-    ref: ghcr.io/sokel-dev/sokel-plugin-gotenberg:0.1.1@sha256:569518e4ed9abca3c87c445f08dfd17c3ae350ece41359ded726382d458d4adb
+    ref: ghcr.io/sokel-dev/sokel-plugin-gotenberg:0.1.2@sha256:0e9b60cb2ccf99ba5a61fbc8ed5a36c55f4933303f208ac70880057c5b092848
