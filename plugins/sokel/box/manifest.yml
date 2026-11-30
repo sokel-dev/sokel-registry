@@ -1,7 +1,7 @@
 plugin:
   name: box
   org: sokel
-  version: v0.1.1
+  version: v0.1.2
   label: Box
   desc: Read, search and transfer Box files with explicit pagination
   doc: README.md
@@ -362,4 +362,4 @@ operations:
 deployment:
   targets:
   - kind: container
-    ref: ghcr.io/sokel-dev/sokel-plugin-box:0.1.1@sha256:2b220da9f1d3381f3d3f5dd796244753c038f70ba149c672f667dcc0a5af59fb
+    ref: ghcr.io/sokel-dev/sokel-plugin-box:0.1.2@sha256:50dc842ae571b3c7f043020aea02f50f0210c99dcb92ca029957b7ecfeb1858e
