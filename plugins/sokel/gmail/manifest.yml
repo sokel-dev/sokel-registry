@@ -4,7 +4,7 @@ plugin:
   label: Gmail
   name: gmail
   org: sokel
-  version: v1.0.3
+  version: v1.0.4
 credential:
   auth:
     kind: oauth
@@ -274,4 +274,4 @@ operations:
 deployment:
   targets:
   - kind: container
-    ref: ghcr.io/sokel-dev/sokel-plugin-gmail:1.0.3@sha256:6a81082cb22f442b9c58e292bb8632c3c06da4e13e8bd1e99e6f9d7001702e6d
+    ref: ghcr.io/sokel-dev/sokel-plugin-gmail:1.0.4@sha256:716aa7307ae11074e5fc29e7d29d3a11cdcbf56d702465ae0226a22d19f8d0f4

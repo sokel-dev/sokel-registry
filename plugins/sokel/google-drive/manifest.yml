@@ -1,7 +1,7 @@
 plugin:
   name: google-drive
   org: sokel
-  version: v0.1.1
+  version: v0.1.2
   label: Google Drive
   desc: Search, transfer and watch Google Drive files
   doc: README.md
@@ -197,4 +197,4 @@ operations:
 deployment:
   targets:
   - kind: container
-    ref: ghcr.io/sokel-dev/sokel-plugin-google-drive:0.1.1@sha256:2eb3370ac232a33220774951ec2316589a37659d98d80d737880837ce5fd7665
+    ref: ghcr.io/sokel-dev/sokel-plugin-google-drive:0.1.2@sha256:25ceae858edf427df89d8eccb7bff3ffa41778b95a309f26b460ee48dec26d2b

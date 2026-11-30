@@ -1,7 +1,7 @@
 plugin:
   name: paperless-ngx
   org: sokel
-  version: v0.1.1
+  version: v0.1.2
   label: Paperless-ngx
   desc: Search, upload and manage documents, ingestion tasks and tags on a self-hosted Paperless-ngx instance.
   doc: README.md
@@ -427,7 +427,7 @@ operations:
 deployment:
   targets:
   - kind: container
-    ref: ghcr.io/sokel-dev/sokel-plugin-paperless-ngx:0.1.1@sha256:b49946db858519d8e7c5c66cff32b602d2d76a922013d2b8ba709e63ee207b62
+    ref: ghcr.io/sokel-dev/sokel-plugin-paperless-ngx:0.1.2@sha256:535e13b1419ca3a7c67cc36823d0be2620610ff0d4fac835e17785ce0291b896
   env:
   - name: SOKEL_PAPERLESS_URL
     desc: Required self-hosted Paperless-ngx site root, including any reverse-proxy path prefix; HTTP and HTTPS are supported.
