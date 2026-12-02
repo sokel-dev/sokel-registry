@@ -4,7 +4,7 @@ plugin:
   label: 飞书
   name: feishu
   org: sokel
-  version: v1.0.3
+  version: v1.0.4
 credential:
   fields:
   - desc: 开放平台「开发者后台 → 凭证与基础信息」里的 App ID（cli_ 开头）
@@ -837,4 +837,4 @@ operations:
 deployment:
   targets:
   - kind: container
-    ref: ghcr.io/sokel-dev/sokel-plugin-feishu:1.0.3@sha256:b38b685e48ac11a24173efbab3fb1eb6a711b490c2be683963bf7987315d5d6d
+    ref: ghcr.io/sokel-dev/sokel-plugin-feishu:1.0.4@sha256:fbc276f8321d519d7300b629ee8742256ef9a157aeda8c2c2b3b4a6aa634b962
