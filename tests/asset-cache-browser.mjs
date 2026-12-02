@@ -1,6 +1,7 @@
 // Targeted regression for a new registry document receiving stale, unversioned CSS.
 // PLAYWRIGHT_MODULE=/path/to/node_modules/@playwright/test node tests/asset-cache-browser.mjs
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
@@ -28,6 +29,8 @@ const legacyStyle = `@import url("./tokens.css");
   .searchbox svg { width: 300px; height: 300px; fill: black; }
   .filter-panel > summary { display: list-item; }`;
 const legacyTokens = ':root { --legacy-token-cache: loaded; --font-sans: serif; }';
+const markedFixture = '';
+const markedFixtureIntegrity = 'sha384-' + createHash('sha384').update(markedFixture).digest('base64');
 const assets = new Map(['index.html', 'style.css', 'tokens.css', 'brands.js', 'catalog.js', 'app.js', 'favicon.svg']
   .map(name => [name, readFileSync(join(site, name), 'utf8')]));
 const contentTypes = { css: 'text/css', js: 'text/javascript', html: 'text/html', svg: 'image/svg+xml', json: 'application/json' };
@@ -50,7 +53,8 @@ const server = createServer((req, res) => {
     body = phase === 'legacy' ? legacyDocument : assets.get(name)
       // Keep the optional external Markdown parser out of this deterministic, local-only check.
       // Playwright routing is intentionally not used: it disables HTTP caching for the context.
-      .replace(/https:\/\/cdn\.jsdelivr\.net\/[^"']+/g, './marked-fixture.js');
+      .replace(/https:\/\/cdn\.jsdelivr\.net\/[^"']+/g, './marked-fixture.js')
+      .replace(/integrity="[^"]+"(?= crossorigin="anonymous")/, `integrity="${markedFixtureIntegrity}"`);
     if (removeVersions && phase === 'current') body = body.replace(/\?v=[^"']+/g, '');
     res.setHeader('ETag', phase === 'legacy' ? '"legacy-document"' : '"current-document"');
   } else if (name === 'style.css' || name === 'tokens.css') {
@@ -65,7 +69,7 @@ const server = createServer((req, res) => {
     body = JSON.stringify({ version: 1, advisories: [] });
     cache = 'no-store';
   } else if (name === 'marked-fixture.js') {
-    body = '';
+    body = markedFixture;
   } else {
     body = assets.get(name);
   }
