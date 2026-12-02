@@ -129,3 +129,23 @@ test('the detail tab keeps useful markup while constraining both source and tran
   assert.match(zh, /type="checkbox" checked="" disabled=""/);
   assert.doesNotMatch(zh, /file:|type="text"/);
 });
+
+test('both advisory views link only to absolute web URLs', () => {
+  const run = loadPage();
+  run(`
+    globalThis.advisory = {
+      ref: 'acme/sample', severity: 'warn', reason: 'Example advisory',
+      versions: ['1.0.0'], url: 'ftp://support.example/notice'
+    };
+    globalThis.view = document.getElementById('view');
+    document.getElementById = () => view;
+    advReady = true;
+    ADV = [advisory];
+  `);
+  assert.match(run('advPanel(advisory)'), /Example advisory/);
+  assert.doesNotMatch(run('advPanel(advisory)'), /ftp:/);
+  assert.doesNotMatch(run('showAdvisories(); view.innerHTML'), /ftp:/);
+  run(`advisory.url = 'https://support.example/notice?a=1&b=2'`);
+  assert.match(run('advPanel(advisory)'), /href="https:\/\/support.example\/notice\?a=1&amp;b=2"/);
+  assert.match(run('showAdvisories(); view.innerHTML'), /href="https:\/\/support.example\/notice\?a=1&amp;b=2"/);
+});

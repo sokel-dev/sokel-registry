@@ -20,6 +20,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
@@ -268,6 +269,12 @@ func verifyAdvisories(root string, idx *index) error {
 		}
 		if a.Reason == "" {
 			return fmt.Errorf("advisories[%d] (%s): reason is required; users decide their next step from it", i, a.Ref)
+		}
+		if a.URL != "" {
+			link, err := url.Parse(strings.TrimSpace(a.URL))
+			if err != nil || link.Hostname() == "" || (link.Scheme != "http" && link.Scheme != "https") {
+				return fmt.Errorf("advisories[%d] (%s): url must be an absolute http or https URL", i, a.Ref)
+			}
 		}
 		for _, v := range a.Versions {
 			if !validVersionExpr(v) {

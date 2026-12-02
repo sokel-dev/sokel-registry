@@ -523,6 +523,11 @@ function docURL(value) {
   return null;
 }
 
+function advisoryURL(value) {
+  const raw = typeof value === 'string' ? value.trim() : '';
+  return /^https?:\/\//i.test(raw) ? docURL(raw) : null;
+}
+
 function sanitizeDoc(html) {
   // Parse as inert template content, then keep only the elements and attributes docs use.
   const template = document.createElement('template');
@@ -698,9 +703,10 @@ function tabBody(c) {
 function advPanel(a) {
   if (!a) return '';
   const cls = a.severity === 'block' ? 'block' : 'warn';
+  const href = advisoryURL(a.url);
   return `<div class="advpanel ${cls}">${esc(t('这个版本被标记为有问题：'))}${esc(a.reason)}
     ${a.severity === 'block' ? ` ${esc(t('拦截级：平台会拒绝调用这个版本。'))}` : ''}
-    ${a.url ? ` <a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(t('详情'))}</a>` : ''}</div>`;
+    ${href ? ` <a href="${esc(href)}" target="_blank" rel="noopener">${esc(t('详情'))}</a>` : ''}</div>`;
 }
 
 function renderDetail(entry, c) {
@@ -789,10 +795,11 @@ function showAdvisories() {
   view.innerHTML = intro + (rows.length ? `<div class="advlist">${rows.map((a) => {
     const p = ALL.find((x) => x.ref === a.ref);
     const name = p ? (cardText(p, 'label') || p.name) : a.ref;
+    const href = advisoryURL(a.url);
     return `<div class="advrow">
       <div class="who">${p ? iconHTML(p) : ''}<div><a href="#/${esc(a.ref)}"><b>${esc(name)}</b></a><div class="ref mono">${esc(a.ref)}</div>
         <span class="adv ${a.severity === 'block' ? 'block' : 'warn'}">${esc(t(a.severity === 'block' ? '拦截' : '提醒'))}</span></div></div>
-      <div>${esc(a.reason)}${a.url ? ` <a href="${esc(a.url)}" target="_blank" rel="noopener" style="text-decoration:underline">${esc(t('详情'))}</a>` : ''}
+      <div>${esc(a.reason)}${href ? ` <a href="${esc(href)}" target="_blank" rel="noopener" style="text-decoration:underline">${esc(t('详情'))}</a>` : ''}
         <div class="vers">${esc(t('受影响版本'))}: ${esc((a.versions || []).join(', '))}</div></div>
       <div class="when">${esc(a.published || '—')}</div></div>`;
   }).join('')}</div>` : `<div class="empty">${esc(t('目前没有安全通告。'))}</div>`);

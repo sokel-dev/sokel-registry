@@ -16,7 +16,7 @@
   "versions": ["<v1.2.0"],          // 受影响版本：精确（"v1.0.1"）或范围（<,<=,>,>= 前缀）
   "severity": "warn",               // warn = 标红提醒；block = 另加拒绝调用
   "reason": "凭证可能被记录进调试日志",
-  "url": "https://…/GHSA-xxxx",      // 详情链接，可空
+  "url": "https://…/GHSA-xxxx",      // 可选的绝对 HTTP(S) 详情链接
   "published": "2026-09-06"
 }
 ```

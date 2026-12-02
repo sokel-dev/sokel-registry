@@ -17,7 +17,7 @@ Entry shape (elements of the `advisories` array):
   "versions": ["<v1.2.0"],          // affected versions: exact ("v1.0.1") or a range (<, <=, >, >= prefix)
   "severity": "warn",               // warn = flag it; block = also refuse calls
   "reason": "credentials may be written to debug logs",
-  "url": "https://…/GHSA-xxxx",      // details, optional
+  "url": "https://…/GHSA-xxxx",      // details, optional absolute HTTP(S) URL
   "published": "2026-09-06"
 }
 ```
