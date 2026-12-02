@@ -5,7 +5,7 @@ plugin:
   label: X（免费读写）
   name: x-free
   org: sokel
-  version: v0.2.2
+  version: v0.2.3
 credential:
   fields:
   - help: 在已登录的 x.com 页面打开开发者工具，在 Application → Cookies 中复制 auth_token 的值。
@@ -555,4 +555,4 @@ codegen:
 deployment:
   targets:
   - kind: container
-    ref: ghcr.io/sokel-dev/sokel-plugin-x-free:0.2.2@sha256:f3d40c52205dbad29fab0c89d73d45792b0e119ca25d681faf16737276513b99
+    ref: ghcr.io/sokel-dev/sokel-plugin-x-free:0.2.3@sha256:b691bd2344fde5938f2b2b2b08a23ab408cec6f75e9a22a9aa60b86d441e82e7
