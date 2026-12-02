@@ -4,11 +4,11 @@ plugin:
   label: 群晖 NAS
   name: synology
   org: sokel
-  version: v1.0.4
+  version: v1.0.5
 credential:
   fields:
-  - desc: 容器内路径（挂载点下子目录），如 /watch/研报入库
-    label: 监听目录
+  - desc: A directory inside the mount configured by the plugin operator. Use an absolute container path such as /watch/intake or a path relative to the mount such as intake.
+    label: Watch directory
     name: path
     required: true
     type: text
@@ -238,4 +238,4 @@ deployment:
   note: 必须部署在能访问该 NAS 的机器上。
   targets:
   - kind: container
-    ref: ghcr.io/sokel-dev/sokel-plugin-synology:1.0.4@sha256:ca32af32f53925ed0149a2dcdcd50bf74a016a0d02a670e1f77cb0c991103c80
+    ref: ghcr.io/sokel-dev/sokel-plugin-synology:1.0.5@sha256:7e107de428c87b459c1afc6d99c1d1987d65cff867c9c3bdbbded6e828e91963
