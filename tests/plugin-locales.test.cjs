@@ -149,3 +149,11 @@ test('both advisory views link only to absolute web URLs', () => {
   assert.match(run('advPanel(advisory)'), /href="https:\/\/support.example\/notice\?a=1&amp;b=2"/);
   assert.match(run('showAdvisories(); view.innerHTML'), /href="https:\/\/support.example\/notice\?a=1&amp;b=2"/);
 });
+
+test('advisory ranges ignore outer whitespace and order numeric prereleases', () => {
+  const run = loadPage();
+  assert.equal(run(`versionHits('  <v1.0.0-rc.10  ', '1.0.0-rc.2')`), true);
+  assert.equal(run(`versionHits('  >=v1.0.0-rc.10  ', '1.0.0-rc.2')`), false);
+  assert.equal(run(`versionHits('  >=v1.0.0-rc.10  ', '1.0.0-rc.10')`), true);
+  assert.equal(run(`versionHits('  v1.0.0-rc.10  ', '1.0.0-rc.10')`), true);
+});

@@ -292,8 +292,9 @@ function cmpVersion(a, b) {
   return ia.length === ib.length ? 0 : (ia.length < ib.length ? -1 : 1);
 }
 function versionHits(expr, v) {
-  const m = String(expr).match(/^(<=|>=|<|>)(.+)$/);
-  if (!m) return splitVersion(expr).join() === splitVersion(v).join();
+  const normalized = String(expr).trim();
+  const m = normalized.match(/^(<=|>=|<|>)(.+)$/);
+  if (!m) return splitVersion(normalized).join() === splitVersion(v).join();
   const c = cmpVersion(v, m[2]);
   return { '<': c < 0, '<=': c <= 0, '>': c > 0, '>=': c >= 0 }[m[1]];
 }
