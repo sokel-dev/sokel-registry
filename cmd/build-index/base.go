@@ -39,7 +39,7 @@ func runBase(root, baseRoot string) error {
 		delete(baseVer, e.Ref)
 		if !existed {
 			notes = append(notes, fmt.Sprintf("new entry %s %s", e.Ref, e.Version))
-			p, n := imageProblems(e.Ref, mans[e.Ref])
+			p, n := imageProblems(e.Ref, mans[e.Ref].manifest)
 			problems, notes = append(problems, p...), append(notes, n...)
 			continue
 		}
@@ -55,7 +55,7 @@ func runBase(root, baseRoot string) error {
 			continue
 		}
 		notes = append(notes, fmt.Sprintf("updated %s %s -> %s", e.Ref, old, e.Version))
-		p, n := imageProblems(e.Ref, mans[e.Ref])
+		p, n := imageProblems(e.Ref, mans[e.Ref].manifest)
 		problems, notes = append(problems, p...), append(notes, n...)
 	}
 	for ref := range baseVer {
@@ -91,20 +91,24 @@ func sameTree(a, b string) (bool, error) {
 }
 
 func treeHash(dir string) (string, error) {
+	source, err := os.OpenRoot(dir)
+	if err != nil {
+		return "", err
+	}
+	defer source.Close()
 	h := sha256.New()
-	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+	err = fs.WalkDir(source.FS(), ".", func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return err
 		}
-		rel, _ := filepath.Rel(dir, p)
-		b, err := os.ReadFile(p)
+		b, err := readSourceFile(source, filepath.FromSlash(p))
 		if err != nil {
 			return err
 		}
-		if isManifestFile(rel) {
+		if isManifestFile(p) {
 			b = comparableManifest(b)
 		}
-		fmt.Fprintf(h, "%s\x00%d\x00", filepath.ToSlash(rel), len(b))
+		fmt.Fprintf(h, "%s\x00%d\x00", p, len(b))
 		h.Write(b)
 		return nil
 	})

@@ -3,10 +3,9 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/sokel-dev/sokel-plugin-sdk/sokelgen"
 )
@@ -63,7 +62,7 @@ func runSite(root, out string) error {
 	return nil
 }
 
-func writeSite(root, out string, idx *index, mans map[string]*sokelgen.Manifest) error {
+func writeSite(root, out string, idx *index, inputs map[string]*entryInput) error {
 	if err := copyDir(filepath.Join(root, siteSub), out); err != nil {
 		return fmt.Errorf("failed to copy the page: %w", err)
 	}
@@ -74,7 +73,7 @@ func writeSite(root, out string, idx *index, mans map[string]*sokelgen.Manifest)
 	if err := writeFile(filepath.Join(out, "index.json"), append(b, '\n')); err != nil {
 		return err
 	}
-	adv, err := os.ReadFile(filepath.Join(root, "advisories.json"))
+	adv, err := readRegistryFile(root, "advisories.json")
 	if os.IsNotExist(err) {
 		adv, err = []byte("{\"version\": 1, \"advisories\": []}\n"), nil
 	}
@@ -86,28 +85,13 @@ func writeSite(root, out string, idx *index, mans map[string]*sokelgen.Manifest)
 	}
 	for _, e := range idx.Plugins {
 		dir := filepath.Dir(filepath.FromSlash(e.Manifest))
-		for _, f := range e.Files {
-			src := filepath.Join(root, dir, filepath.FromSlash(f))
-			if strings.HasSuffix(e.Manifest, "/"+f) || f == filepath.Base(e.Manifest) {
-				// The index always lists the manifest as manifest.yml; the file on disk may be .yaml / .json.
-				if p, ferr := sokelgen.FindManifest(filepath.Join(root, dir)); ferr == nil && p != "" {
-					src = p
-				}
-			}
-			raw, rerr := os.ReadFile(src)
-			if rerr != nil {
-				return fmt.Errorf("%s: %w", e.Ref, rerr)
-			}
-			if err := writeFile(filepath.Join(out, dir, filepath.FromSlash(f)), raw); err != nil {
+		input := inputs[e.Ref]
+		for _, name := range e.Files {
+			if err := writeFile(filepath.Join(out, dir, filepath.FromSlash(name)), input.files[name]); err != nil {
 				return err
 			}
 		}
-		m := mans[e.Ref]
-		doc, derr := m.DocMarkdown()
-		if derr != nil {
-			return fmt.Errorf("%s: %w", e.Ref, derr)
-		}
-		detail, xerr := sokelgen.ExportManifestJSON(m, doc)
+		detail, xerr := sokelgen.ExportManifestJSON(input.manifest, input.doc)
 		if xerr != nil {
 			return fmt.Errorf("%s: %w", e.Ref, xerr)
 		}
@@ -130,26 +114,32 @@ func writeFile(path string, b []byte) error {
 }
 
 func copyDir(src, dst string) error {
-	return filepath.Walk(src, func(p string, info os.FileInfo, err error) error {
+	dir := filepath.Base(src)
+	source, err := os.OpenRoot(filepath.Dir(src))
+	if err != nil {
+		return err
+	}
+	defer source.Close()
+	if _, err := sourceInfo(source, dir, true); err != nil {
+		return err
+	}
+	return fs.WalkDir(source.FS(), dir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
-		rel, _ := filepath.Rel(src, p)
+		name := filepath.FromSlash(path)
+		rel, err := filepath.Rel(dir, name)
+		if err != nil {
+			return err
+		}
 		target := filepath.Join(dst, rel)
-		if info.IsDir() {
+		if d.IsDir() {
 			return os.MkdirAll(target, 0o755)
 		}
-		in, err := os.Open(p)
+		data, err := readSourceFile(source, name)
 		if err != nil {
 			return err
 		}
-		defer in.Close()
-		outF, err := os.Create(target)
-		if err != nil {
-			return err
-		}
-		defer outF.Close()
-		_, err = io.Copy(outF, in)
-		return err
+		return writeFile(target, data)
 	})
 }

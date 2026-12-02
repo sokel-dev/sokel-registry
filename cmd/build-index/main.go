@@ -78,7 +78,7 @@ func main() {
 }
 
 // admit runs the admission shared by every mode: the entries, the advisories, the owners.
-func admit(root string) (*index, map[string]*sokelgen.Manifest, error) {
+func admit(root string) (*index, map[string]*entryInput, error) {
 	idx, mans, err := build(root)
 	if err != nil {
 		return nil, nil, err
@@ -129,34 +129,40 @@ func run(root, out string, check bool) error {
 // Every entry goes through the SDK's normal load path (including validation); anything that fails
 // `sokel-gen check` stays out of the index. Publishing a broken manifest would turn one author's
 // mistake into every installer's problem.
-func build(root string) (*index, map[string]*sokelgen.Manifest, error) {
-	base := filepath.Join(root, pluginsSub)
-	orgs, err := os.ReadDir(base)
+func build(root string) (*index, map[string]*entryInput, error) {
+	source, err := os.OpenRoot(root)
 	if err != nil {
-		return nil, nil, fmt.Errorf("failed to read %s: %w", base, err)
+		return nil, nil, err
+	}
+	defer source.Close()
+	orgs, err := sourceFiles(source, pluginsSub)
+	if err != nil {
+		return nil, nil, fmt.Errorf("failed to read %s: %w", pluginsSub, err)
 	}
 	idx := &index{Version: indexVersion, Plugins: []entry{}}
-	mans := map[string]*sokelgen.Manifest{}
+	inputs := map[string]*entryInput{}
 	var problems []string
 	for _, org := range orgs {
-		if !org.IsDir() {
+		if !org.IsDir() && org.Type()&os.ModeSymlink == 0 {
 			continue
 		}
-		names, nerr := os.ReadDir(filepath.Join(base, org.Name()))
+		orgDir := filepath.Join(pluginsSub, org.Name())
+		names, nerr := sourceFiles(source, orgDir)
 		if nerr != nil {
 			return nil, nil, nerr
 		}
 		for _, name := range names {
-			if !name.IsDir() {
+			if !name.IsDir() && name.Type()&os.ModeSymlink == 0 {
 				continue
 			}
-			e, m, eerr := one(root, filepath.Join(base, org.Name(), name.Name()), org.Name(), name.Name())
+			dir := filepath.Join(orgDir, name.Name())
+			e, input, eerr := one(root, source, dir, org.Name(), name.Name())
 			if eerr != nil {
 				problems = append(problems, eerr.Error())
 				continue
 			}
 			idx.Plugins = append(idx.Plugins, *e)
-			mans[e.Ref] = m
+			inputs[e.Ref] = input
 		}
 	}
 	if len(problems) > 0 {
@@ -164,105 +170,35 @@ func build(root string) (*index, map[string]*sokelgen.Manifest, error) {
 		return nil, nil, fmt.Errorf("%d entries could not be indexed:\n  - %s", len(problems), strings.Join(problems, "\n  - "))
 	}
 	sort.Slice(idx.Plugins, func(i, j int) bool { return idx.Plugins[i].Ref < idx.Plugins[j].Ref })
-	return idx, mans, nil
+	return idx, inputs, nil
 }
 
-func one(root, dir, org, name string) (*entry, *sokelgen.Manifest, error) {
-	path, ferr := sokelgen.FindManifest(dir)
-	if ferr != nil {
-		return nil, nil, fmt.Errorf("%s/%s: %w", org, name, ferr)
+func one(root string, source *os.Root, dir, org, name string) (*entry, *entryInput, error) {
+	if _, err := sourceInfo(source, dir, true); err != nil {
+		return nil, nil, fmt.Errorf("%s/%s: %w", org, name, err)
 	}
-	if path == "" {
-		return nil, nil, fmt.Errorf("%s/%s: no manifest in %s", org, name, dir)
+	entryRoot, err := source.OpenRoot(dir)
+	if err != nil {
+		return nil, nil, fmt.Errorf("%s/%s: %w", org, name, err)
 	}
-	m, lerr := sokelgen.LoadManifest(path)
-	if lerr != nil {
-		return nil, nil, fmt.Errorf("%s/%s: %w", org, name, lerr)
+	defer entryRoot.Close()
+	input, files, err := snapshotEntry(entryRoot, root)
+	if err != nil {
+		return nil, nil, fmt.Errorf("%s/%s: %w", org, name, err)
 	}
-	// The directory is the identity; the manifest merely restates it. A mismatch can't be papered
-	// over: reviewers would read one thing while installers get another.
+	m := input.manifest
 	if m.Plugin.Org != "" && m.Plugin.Org != org {
 		return nil, nil, fmt.Errorf("%s/%s: manifest says org=%q, but it is under directory %q", org, name, m.Plugin.Org, org)
 	}
 	if m.Plugin.Name != "" && m.Plugin.Name != name {
 		return nil, nil, fmt.Errorf("%s/%s: manifest says name=%q, but the directory is %q", org, name, m.Plugin.Name, name)
 	}
-	// Derivation belongs to the SDK (sokelgen.BuildIndexEntry): the distribution gate's two admission
-	// checks (version present and valid / contract actually exportable) and the stats fields live
-	// there. The index is about to get a second producer (the platform's registry-tools plugin,
-	// building from approved submissions in its pipeline), so sharing the code keeps them from
-	// drifting. Path fields belong here (based on what is on disk).
-	doc, derr := m.DocMarkdown()
-	if derr != nil {
-		return nil, nil, fmt.Errorf("%s/%s: failed to read usage docs: %w", org, name, derr)
-	}
-	ie, berr := sokelgen.BuildIndexEntry(m, doc)
-	if berr != nil {
-		return nil, nil, fmt.Errorf("%s/%s: %w", org, name, berr)
-	}
-	rel, rerr := filepath.Rel(root, filepath.Join(dir, "manifest.yml"))
-	if rerr != nil {
-		rel = filepath.Join(dir, "manifest.yml")
-	}
-	files := []string{"manifest.yml"}
-	if lf, lerr := os.ReadDir(filepath.Join(dir, "locales")); lerr == nil {
-		for _, e := range lf {
-			if !e.IsDir() && strings.HasSuffix(e.Name(), ".json") {
-				files = append(files, "locales/"+e.Name())
-			}
-		}
-	}
-	if _, rerr := os.Stat(filepath.Join(dir, "README.md")); rerr == nil {
-		files = append(files, "README.md")
-	}
-	// The icon file (plugin.icon: icon.svg) travels with the entry like the manifest does; the SDK has already
-	// checked it while loading. A brand mark must be one the page and the platforms can draw.
-	if icon := ie.Icon; icon != "" {
-		if sokelgen.IconIsBrand(icon) {
-			if err := checkBrand(root, icon); err != nil {
-				return nil, nil, fmt.Errorf("%s/%s: %w", org, name, err)
-			}
-		} else {
-			if err := iconAssetInsideEntry(dir, icon); err != nil {
-				return nil, nil, fmt.Errorf("%s/%s: icon: %w", org, name, err)
-			}
-			files = append(files, filepath.ToSlash(filepath.Clean(icon)))
-			// Keep attribution beside redistributed artwork, including in downloaded entries.
-			// A sidecar is optional for existing icons, but must never follow a symlink.
-			notice := filepath.ToSlash(filepath.Clean(icon)) + ".license"
-			if info, err := os.Lstat(filepath.Join(dir, notice)); err == nil {
-				if !info.Mode().IsRegular() || info.Size() > 64<<10 {
-					return nil, nil, fmt.Errorf("%s/%s: icon license must be a regular file of at most 64 KB", org, name)
-				}
-				if err := iconAssetInsideEntry(dir, notice); err != nil {
-					return nil, nil, fmt.Errorf("%s/%s: icon license: %w", org, name, err)
-				}
-				files = append(files, notice)
-			} else if !os.IsNotExist(err) {
-				return nil, nil, fmt.Errorf("%s/%s: reading icon license: %w", org, name, err)
-			}
-		}
-	}
-	ie.Manifest, ie.Files = filepath.ToSlash(rel), files
-	return ie, m, nil
-}
-
-// Resolving the entire path also detects parent-directory symlinks; checking
-// only the final file would let an entry publish files from outside its root.
-func iconAssetInsideEntry(dir, name string) error {
-	root, err := filepath.EvalSymlinks(dir)
+	ie, err := sokelgen.BuildIndexEntry(m, input.doc)
 	if err != nil {
-		return err
+		return nil, nil, fmt.Errorf("%s/%s: %w", org, name, err)
 	}
-	asset, err := filepath.EvalSymlinks(filepath.Join(dir, name))
-	if err != nil {
-		return err
-	}
-	rel, err := filepath.Rel(root, asset)
-	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-		return fmt.Errorf("asset %q must stay inside its plugin entry", name)
-	}
-	return nil
+	ie.Manifest, ie.Files = filepath.ToSlash(filepath.Join(dir, publishedManifest)), files
+	return ie, input, nil
 }
 
 // Security advisory validation.
@@ -302,8 +238,7 @@ type advisoryFile struct {
 func validVersionExpr(s string) bool { return sokelgen.ValidVersionExpr(s) }
 
 func verifyAdvisories(root string, idx *index) error {
-	path := filepath.Join(root, "advisories.json")
-	raw, err := os.ReadFile(path)
+	raw, err := readRegistryFile(root, "advisories.json")
 	if err != nil {
 		if os.IsNotExist(err) {
 			return nil // having no advisories file is a valid state

@@ -3,7 +3,6 @@ package main
 import (
 	"fmt"
 	"os"
-	"path/filepath"
 	"regexp"
 	"strings"
 )
@@ -15,9 +14,12 @@ const brandsFile = "site/brands.js"
 var brandKeyRe = regexp.MustCompile(`(?m)^ "([a-z0-9-]+)": \{`)
 
 func checkBrand(root, icon string) error {
-	raw, err := os.ReadFile(filepath.Join(root, brandsFile))
+	raw, err := readRegistryFile(root, brandsFile)
+	if os.IsNotExist(err) {
+		return nil // Private registries may omit the brand table.
+	}
 	if err != nil {
-		return nil // no brand table (a private registry without the page): nothing to check against
+		return err
 	}
 	id := strings.TrimPrefix(icon, "brand:")
 	for _, m := range brandKeyRe.FindAllStringSubmatch(string(raw), -1) {
