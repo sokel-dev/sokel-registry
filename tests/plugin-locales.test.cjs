@@ -157,3 +157,27 @@ test('advisory ranges ignore outer whitespace and order numeric prereleases', ()
   assert.equal(run(`versionHits('  >=v1.0.0-rc.10  ', '1.0.0-rc.10')`), true);
   assert.equal(run(`versionHits('  v1.0.0-rc.10  ', '1.0.0-rc.10')`), true);
 });
+
+test('operation and event fields expose nested names, types and translated descriptions', () => {
+  const run = loadPage();
+  const html = run(`
+    LANG = 'en';
+    CUR = { c: { locales: { en: { '业务记录编号': 'Record identifier' } } } };
+    fieldList([{
+      name: 'rows', type: 'array', fields: [
+        { name: 'record & id', type: 'string', required: true, desc: '业务记录编号' },
+        { name: 'attributes', type: 'json', valueType: { type: 'json', fields: [
+          { name: 'enabled', type: 'boolean' }
+        ] } },
+        { name: 'target', type: 'json', oneOf: [{ name: 'entry', type: 'json', fields: [
+          { name: 'path', type: 'string' }
+        ] }] }
+      ]
+    }]);
+  `);
+  assert.match(html, /<summary>Item fields<\/summary>/);
+  assert.match(html, /<code>record &amp; id<\/code>[\s\S]*?<span class="req">\*<\/span>/);
+  assert.match(html, /Record identifier/);
+  assert.match(html, /<summary>Map value<\/summary>[\s\S]*?<code>enabled<\/code>/);
+  assert.match(html, /<summary>Alternatives<\/summary>[\s\S]*?<code>entry<\/code>[\s\S]*?<code>path<\/code>/);
+});

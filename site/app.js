@@ -111,6 +111,10 @@ const EN = {
   '入参': 'Inputs',
   '出参': 'Outputs',
   '字段': 'Field',
+  '子字段': 'Subfields',
+  '元素字段': 'Item fields',
+  '映射值': 'Map value',
+  '可选结构': 'Alternatives',
   '类型': 'Type',
   '流式': 'Streaming',
   '怎么接上': 'How it runs',
@@ -563,14 +567,25 @@ function renderDoc(panel, text) {
 // tr: a plugin's own string in the reader's language, from its locale table (source text -> translation).
 const tr = (s) => (s && pluginLocale(CUR && CUR.c.locales)[s]) || s;
 
+function fieldGroups(field) {
+  return [
+    [field.type === 'array' ? '元素字段' : '子字段', field.fields],
+    ['映射值', field.valueType ? [field.valueType] : []],
+    ['可选结构', field.oneOf],
+  ].filter(([, children]) => Array.isArray(children) && children.length)
+    .map(([label, children]) => `<details class="field-group"><summary>${esc(t(label))}</summary>
+      <div class="field-children">${fieldList(children)}</div></details>`).join('');
+}
+
 function fieldList(fields) {
-  if (!fields || !fields.length) return '<span class="dash">—</span>';
+  if (!Array.isArray(fields) || !fields.length) return '<span class="dash">—</span>';
   return fields.map((f) => `
     <div class="field">
-      <code>${esc(f.name)}</code>
+      ${f.name ? `<code>${esc(f.name)}</code>` : ''}
       ${f.type ? `<span class="ftype">${esc(f.type)}</span>` : ''}
       ${f.required ? '<span class="req">*</span>' : ''}
       ${f.desc || f.label ? `<div class="fdesc">${esc(tr(f.desc || f.label))}</div>` : ''}
+      ${fieldGroups(f)}
     </div>`).join('');
 }
 
@@ -698,7 +713,7 @@ function tabBody(c) {
           ${f.label ? `<div class="sub">${esc(tr(f.label))}</div>` : ''}</td>
       <td><span class="pill">${esc(f.type || 'text')}</span></td>
       <td class="sub">${f.desc ? esc(tr(f.desc)) : ''}${f.help ? `<div class="dash">${esc(tr(f.help))}</div>` : ''}
-          ${!f.desc && !f.help ? '—' : ''}</td></tr>`).join('')}</tbody></table></div>`;
+          ${!f.desc && !f.help ? '—' : ''}${fieldGroups(f)}</td></tr>`).join('')}</tbody></table></div>`;
 }
 
 function advPanel(a) {
