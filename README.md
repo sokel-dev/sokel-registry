@@ -69,6 +69,8 @@ go run ./cmd/build-index -base ../main-checkout .  # the pull request version ch
 cd _site && python3 -m http.server                 # then open http://localhost:8000
 ```
 
+Use a new or empty output directory for the first build. Rebuilding a generated registry site replaces it after the next build succeeds.
+
 The directory supports cross-language search, independent use-case/capability/publisher filters, event and
 deployment filters, sorting, and grid/list views. URLs retain the filters, page and view. Pages render 24, 48 or
 96 entries; plugin details load only when opened, and operation fields only when expanded.

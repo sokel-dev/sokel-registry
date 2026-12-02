@@ -25,13 +25,45 @@ const siteSub = "site"
 // index.json is a build product here, not a file in the repository: two pull requests never conflict on it, and
 // what is served is always what the merged entries say.
 func runSite(root, out string) error {
+	destination, err := siteOutputPath(root, out)
+	if err != nil {
+		return err
+	}
+	if _, err := checkSiteOutput(destination); err != nil {
+		return err
+	}
 	idx, mans, err := admit(root)
 	if err != nil {
 		return err
 	}
-	if err := os.RemoveAll(out); err != nil {
+	parent := filepath.Dir(destination)
+	if err := os.MkdirAll(parent, 0o755); err != nil {
 		return err
 	}
+	scratch, err := os.MkdirTemp(parent, ".sokel-registry-site-*")
+	if err != nil {
+		return err
+	}
+	keepBackup := false
+	defer func() {
+		if !keepBackup {
+			_ = os.RemoveAll(scratch)
+		}
+	}()
+
+	staged := filepath.Join(scratch, "next")
+	if err := writeSite(root, staged, idx, mans); err != nil {
+		return err
+	}
+	keepBackup, err = installSite(staged, destination, filepath.Join(scratch, "previous"))
+	if err != nil {
+		return err
+	}
+	fmt.Printf("build-index: wrote the published tree to %s (%d plugins)\n", out, len(idx.Plugins))
+	return nil
+}
+
+func writeSite(root, out string, idx *index, mans map[string]*sokelgen.Manifest) error {
 	if err := copyDir(filepath.Join(root, siteSub), out); err != nil {
 		return fmt.Errorf("failed to copy the page: %w", err)
 	}
@@ -84,10 +116,9 @@ func runSite(root, out string) error {
 		}
 	}
 	// GitHub Pages runs Jekyll by default, which drops files and directories it does not like.
-	if err := writeFile(filepath.Join(out, ".nojekyll"), nil); err != nil {
+	if err := writeFile(filepath.Join(out, pagesMarker), []byte(siteOwner)); err != nil {
 		return err
 	}
-	fmt.Printf("build-index: wrote the published tree to %s (%d plugins)\n", out, len(idx.Plugins))
 	return nil
 }
 
