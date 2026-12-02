@@ -4,15 +4,21 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const path = require('node:path');
 
-function loadPage() {
+function loadPage(markups = new Map()) {
   const element = () => ({ style: {}, dataset: {}, classList: { toggle() {}, add() {}, remove() {} }, setAttribute() {}, appendChild() {}, querySelectorAll() { return []; } });
+  const view = element();
+  view.querySelector = selector => {
+    assert.equal(selector, '.doc');
+    return { replaceChildren: fragment => { view.renderedDoc = markupHTML(fragment.querySelectorAll('*')); } };
+  };
   const context = vm.createContext({
     URL, URLSearchParams, console, setTimeout, clearTimeout,
     location: { href: 'https://registry.example/', search: '', hash: '' },
     history: { replaceState() {} },
     navigator: { language: 'en' }, localStorage: { getItem() { return null; }, setItem() {} },
-    window: { addEventListener() {}, scrollTo() {}, SOKEL_CATALOG: require('../site/catalog.js') },
-    document: { documentElement: element(), getElementById: element, querySelectorAll() { return []; }, querySelector: element, addEventListener() {} },
+    window: { addEventListener() {}, scrollTo() {}, SOKEL_CATALOG: require('../site/catalog.js'),
+      marked: markups.size ? { parse: text => markupHTML(markups.get(text)) } : undefined },
+    document: { documentElement: element(), getElementById: id => id === 'view' ? view : element(), querySelectorAll() { return []; }, querySelector: element, addEventListener() {}, createElement: () => inertTemplate(markups) },
     fetch: () => new Promise(() => {}),
   });
   vm.runInContext(fs.readFileSync(path.join(__dirname, '../site/app.js'), 'utf8'), context);
@@ -51,4 +57,75 @@ test('the actual documentation tab renders the selected translation', () => {
   run(`tab = 'doc'; CUR = {c:{doc:'# Guide',locales:{'zh-CN':{'# Guide':'# 使用说明'}}}};`);
   assert.match(run(`LANG = 'zh'; tabBody(CUR.c)`), /使用说明/);
   assert.match(run(`LANG = 'en'; tabBody(CUR.c)`), /Guide/);
+});
+
+// Model the inert template boundary. The Markdown parser is a fixture so the
+// production renderer's element and attribute policy runs in the regular CI.
+function markupHTML(nodes) {
+  const escape = text => String(text).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;');
+  return nodes.filter(node => !node.removed).map(node => {
+    const attrs = node.attributes.map(({ name, value }) => ` ${name}="${escape(value)}"`).join('');
+    return `<${node.localName}${attrs}>${escape(node.text)}</${node.localName}>`;
+  }).join('');
+}
+
+function htmlNode(localName, text, attrs = {}) {
+  const values = new Map(Object.entries(attrs));
+  return {
+    localName, text, namespaceURI: 'http://www.w3.org/1999/xhtml',
+    get attributes() { return [...values].map(([name, value]) => ({ name, value })); },
+    getAttribute(name) { return values.get(name) ?? null; },
+    setAttribute(name, value) { values.set(name, value); },
+    removeAttribute(name) { values.delete(name); },
+    remove() { this.removed = true; },
+  };
+}
+
+function inertTemplate(markups) {
+  let nodes;
+  return {
+    set innerHTML(html) {
+      nodes = [...markups.values()].find(fixture => markupHTML(fixture) === html);
+      assert.ok(nodes, 'The inert template receives the parser output');
+    },
+    content: { querySelectorAll: () => nodes },
+  };
+}
+
+test('the detail tab keeps useful markup while constraining both source and translated guides', () => {
+  const markups = new Map([
+    ['English guide', [
+      htmlNode('h2', 'English guide', { id: 'contributor-heading' }),
+      htmlNode('a', 'Read more', { href: './documentation', title: 'Guide', class: 'decorated' }),
+      htmlNode('a', 'Contact', { href: 'mailto:doc@example.test' }),
+      htmlNode('img', '', { src: 'https://images.example.test/demo.png', alt: 'Example diagram' }),
+      htmlNode('form', 'Feedback', { action: './feedback' }),
+    ]],
+    ['中文指南', [
+      htmlNode('h2', '中文指南'),
+      htmlNode('a', '外部说明', { href: 'https://docs.example.test/', title: '帮助' }),
+      htmlNode('a', '本地文件', { href: 'file:///sample' }),
+      htmlNode('input', '', { type: 'checkbox', checked: '' }),
+      htmlNode('input', '', { type: 'text', name: 'field' }),
+    ]],
+  ]);
+  const run = loadPage(markups);
+  run(`tab = 'doc'; CUR = {
+    entry: { ref: 'fixture/guide', name: 'guide' },
+    c: { doc: 'English guide', locales: { 'zh-CN': { 'English guide': '中文指南' } } },
+  };`);
+
+  const en = run(`LANG = 'en'; renderDetail(CUR.entry, CUR.c); document.getElementById('view').renderedDoc`);
+  assert.match(en, /<h2>English guide<\/h2>/);
+  assert.match(en, /<a href="https:\/\/registry\.example\/documentation" title="Guide">Read more<\/a>/);
+  assert.match(en, /<img src="https:\/\/images\.example\.test\/demo\.png" alt="Example diagram">/);
+  assert.match(en, /<a>Contact<\/a>/);
+  assert.doesNotMatch(en, /contributor-heading|decorated|<form|mailto:/);
+
+  const zh = run(`LANG = 'zh'; renderDetail(CUR.entry, CUR.c); document.getElementById('view').renderedDoc`);
+  assert.match(zh, /<h2>中文指南<\/h2>/);
+  assert.match(zh, /<a href="https:\/\/docs\.example\.test\/" title="帮助">外部说明<\/a>/);
+  assert.match(zh, /<a>本地文件<\/a>/);
+  assert.match(zh, /type="checkbox" checked="" disabled=""/);
+  assert.doesNotMatch(zh, /file:|type="text"/);
 });

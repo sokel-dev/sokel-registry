@@ -505,12 +505,53 @@ const skCode = () => `<div class="code" aria-busy="true"><div class="codebar">${
   <div style="padding:16px 20px">${Array.from({ length: 12 }, (_, i) => sk(`${[30, 46, 62, 40, 52, 34, 58, 44, 28, 50, 38, 24][i]}%`, 11, `margin:0 0 10px ${[0, 1, 2, 2, 2, 2, 1, 2, 2, 0, 1, 2][i] * 18}px`)).join('')}</div></div>`;
 
 // --- detail -----------------------------------------------------------------------------------------------
-// md: plugin docs are Markdown with many tables; a parser is loaded, and if it failed the doc shows as plain text.
-function md(text) {
-  if (window.marked) {
-    try { return window.marked.parse(text); } catch { /* fall back to plain text */ }
+const DOC_ELEMENTS = new Set((
+  'a abbr b blockquote br caption code dd del details div dl dt em figcaption figure ' +
+  'h1 h2 h3 h4 h5 h6 hr i img input kbd li ol p pre s samp small span strong sub summary sup ' +
+  'table tbody td th thead tr ul'
+).split(' '));
+const DOC_ATTRIBUTES = {
+  a: ['href'], details: ['open'], img: ['src', 'alt'], input: ['checked', 'type'], ol: ['start'],
+  td: ['align', 'colspan', 'rowspan'], th: ['align', 'colspan', 'rowspan', 'scope'],
+};
+
+function docURL(value) {
+  try {
+    const url = new URL(value, location.href);
+    if (url.protocol === 'https:' || url.protocol === 'http:') return url.href;
+  } catch { /* invalid URL */ }
+  return null;
+}
+
+function sanitizeDoc(html) {
+  // Parse as inert template content, then keep only the elements and attributes docs use.
+  const template = document.createElement('template');
+  template.innerHTML = html;
+  for (const element of template.content.querySelectorAll('*')) {
+    const tag = element.localName;
+    if (element.namespaceURI !== 'http://www.w3.org/1999/xhtml' || !DOC_ELEMENTS.has(tag) ||
+        (tag === 'input' && element.getAttribute('type') !== 'checkbox')) {
+      element.remove();
+      continue;
+    }
+    for (const { name, value } of [...element.attributes]) {
+      if (name === 'href' || name === 'src') {
+        const safeURL = DOC_ATTRIBUTES[tag]?.includes(name) && docURL(value);
+        if (safeURL) element.setAttribute(name, safeURL);
+        else element.removeAttribute(name);
+      } else if (name !== 'title' && !DOC_ATTRIBUTES[tag]?.includes(name)) {
+        element.removeAttribute(name);
+      }
+    }
+    if (tag === 'input') element.setAttribute('disabled', '');
   }
-  return `<pre class="plaindoc">${esc(text)}</pre>`;
+  return template.content;
+}
+
+function renderDoc(panel, text) {
+  if (window.marked) {
+    try { panel.replaceChildren(sanitizeDoc(window.marked.parse(text))); } catch { /* keep the plain text */ }
+  }
 }
 
 // tr: a plugin's own string in the reader's language, from its locale table (source text -> translation).
@@ -630,7 +671,7 @@ function renderOperations() {
 function tabBody(c) {
   if (tab === 'manifest') return manifestBody(CUR.entry);
   if (tab === 'doc') {
-    return c.doc ? `<div class="panel doc">${md(tr(c.doc))}</div>`
+    return c.doc ? `<div class="panel doc"><pre class="plaindoc">${esc(tr(c.doc))}</pre></div>`
       : `<div class="empty">${esc(t('该插件没有提供使用说明。'))}</div>`;
   }
   if (tab === 'ops') return operationsBody(c);
@@ -666,7 +707,8 @@ function renderDetail(entry, c) {
   const title = tr(c.label) || cardText(entry, 'label') || entry.name;
   const tabs = TABS.filter((x) => !x.when || x.when(c));
   if (!tabs.some((x) => x.key === tab)) tab = 'doc';
-  document.getElementById('view').innerHTML = `
+  const view = document.getElementById('view');
+  view.innerHTML = `
     ${backLink()}
     <div class="dhead">
       ${iconHTML(entry, 'xl')}
@@ -688,6 +730,7 @@ function renderDetail(entry, c) {
     <div class="segs dtabs">${tabs.map((x) =>
       `<button class="seg" aria-pressed="${x.key === tab}" data-tab="${x.key}">${esc(x.label(c))}</button>`).join('')}</div>
     ${tabBody(c)}`;
+  if (tab === 'doc' && c.doc) renderDoc(view.querySelector('.doc'), tr(c.doc));
 }
 
 // The list only downloads the index; one plugin's full manifest is fetched when it is opened (some have hundreds
