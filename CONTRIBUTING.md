@@ -61,7 +61,8 @@ platforms that use this site as a refresh source sooner.
 Change the files under your entry and **raise `plugin.version`**. CI compares against `main` and refuses a change
 that keeps or lowers the version: platforms decide "update available" and match advisories by version, so a change
 without a bump would be invisible to them. Point `deployment.targets[].ref` at the new image (pinned, see above).
-Your org's code owner approves it.
+A mirror move can keep the existing version when both container references carry the same SHA-256 digest.
+Your org's code owner approves the change.
 
 ## Report a problem with a published version (security advisory)
 

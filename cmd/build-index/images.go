@@ -19,6 +19,24 @@ import (
 //   - other orgs: a missing digest is noted, not refused — yet.
 var digestRe = regexp.MustCompile(`@sha256:[0-9a-f]{64}$`)
 
+func imageTag(name string) string {
+	if i := strings.LastIndex(name, ":"); i > strings.LastIndex(name, "/") {
+		return name[i+1:]
+	}
+	return ""
+}
+
+// Only a digest on a reference that satisfies the image policy can identify
+// the same artifact at a new location.
+func immutableImageDigest(ref string) string {
+	digest := digestRe.FindString(ref)
+	name := strings.TrimSuffix(ref, digest)
+	if name == "" || strings.ContainsAny(name, "@ \t\r\n") || imageTag(name) == "latest" {
+		return ""
+	}
+	return digest
+}
+
 func imageProblems(ref string, m *sokelgen.Manifest) (problems, notes []string) {
 	if m == nil || m.Deployment == nil {
 		return nil, nil
@@ -29,12 +47,8 @@ func imageProblems(ref string, m *sokelgen.Manifest) (problems, notes []string) 
 			continue
 		}
 		img := t.Ref
-		pinned := digestRe.MatchString(img)
-		name := digestRe.ReplaceAllString(img, "")
-		tag := ""
-		if i := strings.LastIndex(name, ":"); i > strings.LastIndex(name, "/") {
-			tag = name[i+1:]
-		}
+		pinned := immutableImageDigest(img) != ""
+		tag := imageTag(strings.TrimSuffix(img, digestRe.FindString(img)))
 		switch {
 		case tag == "latest":
 			problems = append(problems, fmt.Sprintf("%s: image %q uses the latest tag: pin the release (image:1.2.0@sha256:…)", ref, img))

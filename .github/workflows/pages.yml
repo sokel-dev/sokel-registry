@@ -24,6 +24,16 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with: { go-version: '1.25', cache-dependency-path: go.sum }
+      - name: Verify version and artifact changes against the previous main revision
+        if: github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000'
+        env:
+          REGISTRY_BASE_SHA: ${{ github.event.before }}
+        run: |
+          git fetch --depth=1 origin "$REGISTRY_BASE_SHA"
+          base="$RUNNER_TEMP/registry-base"
+          git worktree add --detach "$base" "$REGISTRY_BASE_SHA"
+          trap 'git worktree remove "$base"' EXIT
+          go run ./cmd/build-index -base "$base" .
       - run: go run ./cmd/build-index -site _site .
       - uses: actions/upload-pages-artifact@v3
         with: { path: _site }

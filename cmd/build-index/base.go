@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -179,16 +180,11 @@ func splitVersion(v string) ([3]int, string) {
 }
 
 func isManifestFile(rel string) bool {
-	switch filepath.ToSlash(rel) {
-	case "manifest.yml", "manifest.yaml":
-		return true
-	}
-	return false
+	return slices.Contains(manifestNames, rel)
 }
 
-// comparableManifest is what a manifest declares, for the version check: parsed (so comments and formatting do not
-// count) and without the deployment targets' image references — where an image is pulled from (a registry move, a
-// mirror) is not a new version of the plugin. Falls back to dropping comment lines if it does not parse.
+// comparableManifest ignores formatting and compares an immutable container by
+// its digest. Changing its registry or tag does not change the pinned artifact.
 func comparableManifest(b []byte) []byte {
 	var doc any
 	if err := yaml.Unmarshal(b, &doc); err != nil {
@@ -198,8 +194,13 @@ func comparableManifest(b []byte) []byte {
 		if d, ok := m["deployment"].(map[string]any); ok {
 			if ts, ok := d["targets"].([]any); ok {
 				for _, tg := range ts {
-					if tm, ok := tg.(map[string]any); ok {
-						delete(tm, "ref")
+					tm, ok := tg.(map[string]any)
+					if !ok || tm["kind"] != "container" {
+						continue
+					}
+					ref, _ := tm["ref"].(string)
+					if digest := immutableImageDigest(ref); digest != "" {
+						tm["ref"] = map[string]string{"digest": digest}
 					}
 				}
 			}
