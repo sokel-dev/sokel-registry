@@ -12,7 +12,7 @@ credential:
 deployment:
   targets:
   - kind: container
-    ref: ghcr.io/sokel-dev/sokel-plugin-kbstore-pgvector:0.2.4@sha256:795fc82b8bb3e32fe306755715b66d6da814211fe813ac88323cb6a36ba541a9
+    ref: ghcr.io/sokel-dev/sokel-plugin-kbstore-pgvector:0.2.5@sha256:1278f0aff20deb57279767cf10b5d0c5bd597e978484309404ee9dcf07bbe0e0
 implements:
 - capability: vectorstore
   operations:
@@ -687,4 +687,4 @@ plugin:
   label: 知识库存储（pgvector）
   name: kbstore-pgvector
   org: sokel
-  version: v0.2.4
+  version: v0.2.5
