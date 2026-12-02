@@ -14,6 +14,7 @@
    `plugin.name` 要和目录一致，并写上 `plugin.version`。manifest 里的显示文字（`label`、`desc`、`help`、`placeholder`）默认用**英文**，
    中文翻译放到 **`locales/zh-CN.json`**（英文原文 → 中文译文）。默认 `README.md` 使用说明也用英文，可用整篇原文作为翻译键提供中文说明。
    未提供翻译时回退到原文。已有中文原文加 `locales/en.json` 的条目继续兼容。
+   如设置 `plugin.doc`，请指向条目目录内的 `.md` 文件。
 4. **配一个图标**（可选，建议）：manifest 里写 `plugin.icon`，取值二选一：
    - `icon.svg` / `icon.png`：放在条目目录里的文件；
    - `brand:<id>`：`site/brands.js` 里已有的品牌图标（如 `brand:gitlab`）。

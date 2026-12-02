@@ -130,6 +130,24 @@ test('URL parser validates pagination, boolean flags and enums without losing a 
   for (const size of ['', '0', '1', '25', '96.5']) assert.equal(C.parseState(`?size=${size}`).size, 24);
 });
 
+test('hosted catalogs use their own catalog directory and loopback previews can select a source', () => {
+  const alternate = 'https://catalog.example.test/';
+  const official = 'https://plugins.sokel.dev/';
+  const hosted = `${official}index.html?base=${encodeURIComponent(alternate)}&lang=en#/plugins`;
+  assert.equal(C.catalogBaseURL(hosted).href, official);
+  const mirror = `https://registry.example.test/catalog/?base=${encodeURIComponent(alternate)}`;
+  assert.equal(C.catalogBaseURL(mirror).href, 'https://registry.example.test/catalog/');
+
+  for (const host of ['127.0.0.1', 'localhost', '[::1]']) {
+    const local = `http://${host}:5180/`;
+    assert.equal(C.catalogBaseURL(`${local}?base=${encodeURIComponent(official)}&lang=en`).href, official);
+    assert.equal(C.catalogBaseURL(`${local}?base=/review/`).href, `${local}review/`);
+    for (const value of ['file:///preview/', 'https://[invalid', 'https://preview@example.test/']) {
+      assert.equal(C.catalogBaseURL(`${local}?base=${encodeURIComponent(value)}`).href, local);
+    }
+  }
+});
+
 test('URL writes preserve registry base, platform, language and duplicate unknown parameters', () => {
   const source = new URLSearchParams('base=https%3A%2F%2Fplugins.sokel.dev%2F&platform=https%3A%2F%2Finternal.example%2F&lang=zh&campaign=a&campaign=b&q=old&page=8&events=1');
   const result = C.writeState(source, { ...C.DEFAULT_STATE, q: '中文 search', category: 'finance', view: 'list', page: 2, size: 96 });

@@ -95,6 +95,25 @@ func TestEntryInputRejectsSymlinks(t *testing.T) {
 	}
 }
 
+func TestEntryInputRequiresMarkdownGuide(t *testing.T) {
+	for _, name := range []string{"docs/guide.html", "docs/guide.svg", "docs/guide.md.txt"} {
+		t.Run(name, func(t *testing.T) {
+			root := fixture(t, map[string]string{"acme/foo": "1.0.0"}, "")
+			dir := entryDir(root, "acme/foo")
+			manifestPath := filepath.Join(dir, "manifest.yml")
+			src, err := os.ReadFile(manifestPath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			mustWrite(t, manifestPath, strings.Replace(string(src), "desc: test", "desc: test, doc: "+name, 1))
+			mustWrite(t, filepath.Join(dir, name), "Example guide.\n")
+			if err := runSite(root, filepath.Join(t.TempDir(), "out")); err == nil || !strings.Contains(err.Error(), "must be a Markdown (.md) file") {
+				t.Errorf("publication must reject a non-Markdown guide: %v", err)
+			}
+		})
+	}
+}
+
 func TestSiteInputRejectsSymlink(t *testing.T) {
 	root := fixture(t, map[string]string{"acme/foo": "1.0.0"}, "")
 	mustWrite(t, filepath.Join(root, "site/example.txt"), "Example site asset.\n")

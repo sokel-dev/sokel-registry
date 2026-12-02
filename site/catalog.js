@@ -161,6 +161,20 @@
     };
   }
 
+  function catalogBaseURL(href) {
+    const page = new URL(href);
+    const directory = new URL('./', page);
+    // The hosted page reads only its own catalog; loopback previews can opt into another HTTP(S) source.
+    if (!['localhost', '127.0.0.1', '[::1]'].includes(page.hostname)) return directory;
+    const value = page.searchParams.get('base');
+    if (!value) return directory;
+    try {
+      const preview = new URL(value, page);
+      if ((preview.protocol === 'https:' || preview.protocol === 'http:') && !preview.username && !preview.password) return preview;
+    } catch { /* An invalid preview URL uses the local catalog. */ }
+    return directory;
+  }
+
   function parseState(search) {
     const params = new URLSearchParams(search);
     return normalizedState(Object.fromEntries(Object.keys(DEFAULT_STATE).map((key) => [key, params.get(key)])));
@@ -294,5 +308,5 @@
     };
   }
 
-  return { CATEGORIES, CAP_NAMES, DEFAULT_STATE, categoryIds, categoryLabel, createIndex, query, parseState, writeState, publisherSource };
+  return { CATEGORIES, CAP_NAMES, DEFAULT_STATE, categoryIds, categoryLabel, createIndex, query, catalogBaseURL, parseState, writeState, publisherSource };
 });

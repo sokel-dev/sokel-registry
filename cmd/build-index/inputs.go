@@ -138,6 +138,9 @@ func snapshotEntry(root *os.Root, registryRoot string) (*entryInput, []string, e
 			return nil, nil, fmt.Errorf("usage doc %q must stay inside its plugin entry", name)
 		}
 		name = filepath.ToSlash(filepath.Clean(name))
+		if filepath.Ext(name) != ".md" {
+			return nil, nil, fmt.Errorf("usage doc %q must be a Markdown (.md) file", name)
+		}
 		if err := add(name); err != nil {
 			return nil, nil, fmt.Errorf("usage doc: %w", err)
 		}

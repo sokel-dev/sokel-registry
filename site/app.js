@@ -12,7 +12,8 @@
 //
 // Home, full catalog (#/plugins), advisories and plugin details have separate hash routes.
 
-const BASE = new URL(new URLSearchParams(location.search).get('base') || './', location.href);
+const CATALOG = window.SOKEL_CATALOG;
+const BASE = CATALOG.catalogBaseURL(location.href);
 const at = (rel) => new URL(rel, BASE).href;
 const REPO = 'https://github.com/sokel-dev/sokel-registry';
 
@@ -324,7 +325,6 @@ let ALL = [];
 let ADV = [];
 let advOK = true;
 let advReady = false;
-const CATALOG = window.SOKEL_CATALOG;
 let STATE = CATALOG.parseState(location.search);
 let INDEX = null;
 let RESULT = null;

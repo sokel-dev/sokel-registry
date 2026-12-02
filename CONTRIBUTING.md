@@ -17,6 +17,7 @@ Everything here changes through pull requests. CI checks the mechanics; a code o
    (English source string → Chinese translation). Write the default `README.md` usage guide in English; its complete
    text may be a translation key for the Chinese guide. Missing translations fall back to the source text. Existing
    Chinese-source entries with `locales/en.json` remain supported.
+   If you set `plugin.doc`, point it to a `.md` file inside the entry directory.
 4. **Give it an icon** (optional, recommended): set `plugin.icon` in the manifest to
    - `icon.svg` / `icon.png` — a file in the entry directory, or
    - `brand:<id>` — one of the built-in brand marks listed in `site/brands.js` (e.g. `brand:gitlab`).
