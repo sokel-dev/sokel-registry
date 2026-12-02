@@ -4,7 +4,7 @@ plugin:
   label: 阿里云
   name: aliyun
   org: sokel
-  version: v1.0.3
+  version: v1.0.4
 credential:
   fields:
   - desc: RAM 控制台创建的 AccessKey（建议专建一个最小权限的 RAM 用户，策略样例见使用说明）
@@ -654,4 +654,4 @@ operations:
 deployment:
   targets:
   - kind: container
-    ref: ghcr.io/sokel-dev/sokel-plugin-aliyun:1.0.3@sha256:0055a46b1e863d8af482fab6a1e1db837444bf584b658041d46fd4545f84abe1
+    ref: ghcr.io/sokel-dev/sokel-plugin-aliyun:1.0.4@sha256:fcdd3e9f2e3dcd4f17b4023bc82078774fb41c6b8ceef4671e01982c74506544
