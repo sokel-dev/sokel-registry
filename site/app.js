@@ -277,6 +277,18 @@ function splitVersion(v) {
   const n = core.split('.').map((x) => parseInt(x, 10) || 0);
   return [[n[0] || 0, n[1] || 0, n[2] || 0], pre.join('-')];
 }
+function comparePrereleaseID(a, b) {
+  const aNumeric = /^\d+$/.test(a), bNumeric = /^\d+$/.test(b);
+  if (aNumeric && bNumeric) {
+    // Compare decimal magnitudes without rounding large identifiers.
+    a = a.replace(/^0+/, '');
+    b = b.replace(/^0+/, '');
+    if (a.length !== b.length) return a.length < b.length ? -1 : 1;
+  } else if (aNumeric !== bNumeric) {
+    return aNumeric ? -1 : 1;
+  }
+  return a === b ? 0 : (a < b ? -1 : 1);
+}
 function cmpVersion(a, b) {
   const [ca, pa] = splitVersion(a);
   const [cb, pb] = splitVersion(b);
@@ -286,19 +298,15 @@ function cmpVersion(a, b) {
   if (!pb) return -1;
   const ia = pa.split('.'), ib = pb.split('.');
   for (let i = 0; i < Math.min(ia.length, ib.length); i++) {
-    if (ia[i] === ib[i]) continue;
-    const na = /^\d+$/.test(ia[i]), nb = /^\d+$/.test(ib[i]);
-    if (na && nb) return Number(ia[i]) < Number(ib[i]) ? -1 : 1;
-    if (na) return -1;
-    if (nb) return 1;
-    return ia[i] < ib[i] ? -1 : 1;
+    const order = comparePrereleaseID(ia[i], ib[i]);
+    if (order !== 0) return order;
   }
   return ia.length === ib.length ? 0 : (ia.length < ib.length ? -1 : 1);
 }
 function versionHits(expr, v) {
   const normalized = String(expr).trim();
   const m = normalized.match(/^(<=|>=|<|>)(.+)$/);
-  if (!m) return splitVersion(normalized).join() === splitVersion(v).join();
+  if (!m) return cmpVersion(v, normalized) === 0;
   const c = cmpVersion(v, m[2]);
   return { '<': c < 0, '<=': c <= 0, '>': c > 0, '>=': c >= 0 }[m[1]];
 }

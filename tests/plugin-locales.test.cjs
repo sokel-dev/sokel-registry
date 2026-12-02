@@ -156,6 +156,9 @@ test('advisory ranges ignore outer whitespace and order numeric prereleases', ()
   assert.equal(run(`versionHits('  >=v1.0.0-rc.10  ', '1.0.0-rc.2')`), false);
   assert.equal(run(`versionHits('  >=v1.0.0-rc.10  ', '1.0.0-rc.10')`), true);
   assert.equal(run(`versionHits('  v1.0.0-rc.10  ', '1.0.0-rc.10')`), true);
+  assert.equal(run(`versionHits('<1.0.0-7beta', '1.0.0-99999999999999999999')`), true);
+  assert.equal(run(`versionHits('<1.0.0-rc.99999999999999999999', '1.0.0-rc.99999999999999999998')`), true);
+  assert.equal(run(`versionHits('1.0.0-rc.002', '1.0.0-rc.2')`), true);
 });
 
 test('operation and event fields expose nested names, types and translated descriptions', () => {

@@ -1,6 +1,6 @@
 /* The registry keeps Sokel's original warm surfaces, generous headline, floating brand marks and quiet cards.
    A separate directory adds the controls needed to browse a growing collection. */
-@import url("./tokens.css?v=directory-20261203-3");
+@import url("./tokens.css?v=directory-20261203-4");
 
 * { box-sizing: border-box; }
 /* Views switch with the hidden attribute; a class with its own display (grid, flex) must not override it. */

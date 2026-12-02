@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -136,37 +137,27 @@ func compareVersions(a, b string) int {
 		return 1
 	case pb == "":
 		return -1
+	default:
+		return slices.CompareFunc(strings.Split(pa, "."), strings.Split(pb, "."), comparePrereleaseID)
 	}
-	ia, ib := strings.Split(pa, "."), strings.Split(pb, ".")
-	for i := 0; i < len(ia) && i < len(ib); i++ {
-		if ia[i] == ib[i] {
-			continue
-		}
-		na, ea := strconv.Atoi(ia[i])
-		nb, eb := strconv.Atoi(ib[i])
-		switch {
-		case ea == nil && eb == nil:
-			if na < nb {
-				return -1
-			}
-			return 1
-		case ea == nil: // numeric identifiers sort below alphanumeric ones
-			return -1
-		case eb == nil:
-			return 1
-		case ia[i] < ib[i]:
-			return -1
-		default:
-			return 1
-		}
-	}
+}
+
+func comparePrereleaseID(a, b string) int {
+	aNumeric := a != "" && strings.Trim(a, "0123456789") == ""
+	bNumeric := b != "" && strings.Trim(b, "0123456789") == ""
 	switch {
-	case len(ia) < len(ib):
+	case aNumeric && bNumeric:
+		// Compare decimal magnitudes without converting to fixed-width numbers.
+		a, b = strings.TrimLeft(a, "0"), strings.TrimLeft(b, "0")
+		if order := cmp.Compare(len(a), len(b)); order != 0 {
+			return order
+		}
+	case aNumeric:
 		return -1
-	case len(ia) > len(ib):
+	case bNumeric:
 		return 1
 	}
-	return 0
+	return strings.Compare(a, b)
 }
 
 func splitVersion(v string) ([3]int, string) {
