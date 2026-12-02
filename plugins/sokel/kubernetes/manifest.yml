@@ -4,10 +4,10 @@ plugin:
   label: Kubernetes
   name: kubernetes
   org: sokel
-  version: v1.0.3
+  version: v1.0.4
 credential:
   fields:
-  - desc: 整份 YAML 粘进来（ACK 用 aliyun 插件的「导出 kubeconfig」一键取；自建集群 ~/.kube/config）。它就是进集群的钥匙，只在插件内部使用
+  - desc: Use a complete kubeconfig from a trusted administrator. Use inline tokens or certificates by default. Only a plugin operator can enable credential helpers and local file references, which use the plugin process's permissions.
     label: kubeconfig
     name: kubeconfig
     required: true
@@ -729,4 +729,4 @@ operations:
 deployment:
   targets:
   - kind: container
-    ref: ghcr.io/sokel-dev/sokel-plugin-kubernetes:1.0.3@sha256:cae89608ae3a1f5403666879189d8ef375fe43dc193cb5fdd7e15bfd55bdc1b7
+    ref: ghcr.io/sokel-dev/sokel-plugin-kubernetes:1.0.4@sha256:03b77c415eb4e6a21e65132350321be5a02ee3756a08066337c5233e2e169d6a
