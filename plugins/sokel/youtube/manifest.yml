@@ -3,7 +3,7 @@ plugin:
   doc: README.md
   label: YouTube
   name: youtube
-  version: v0.4.3
+  version: v0.4.4
   org: sokel
 credential:
   fields:
@@ -566,4 +566,4 @@ codegen:
 deployment:
   targets:
   - kind: container
-    ref: ghcr.io/sokel-dev/sokel-plugin-youtube:0.4.3@sha256:a2d93d9400b1ce85094f28f7c0b3602259ad44836433ff6354c7637ae3522e74
+    ref: ghcr.io/sokel-dev/sokel-plugin-youtube:0.4.4@sha256:f6917f391efa6baa77645248f6c68e2e8f02bc1766bc1669c85b2f34f05f9a7f
