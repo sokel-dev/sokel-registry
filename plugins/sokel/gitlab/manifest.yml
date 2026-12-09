@@ -4,7 +4,7 @@ plugin:
   label: GitLab
   name: gitlab
   org: sokel
-  version: v1.1.0
+  version: v1.1.1
   icon: brand:gitlab
 credential:
   fields:
@@ -1713,4 +1713,4 @@ operations:
 deployment:
   targets:
   - kind: container
-    ref: ghcr.io/sokel-dev/sokel-plugin-gitlab:1.1.0@sha256:be5a0c3eceedd85df3009803d62155e962ebcb5f92dc975b7ff46127ea513fd8
+    ref: ghcr.io/sokel-dev/sokel-plugin-gitlab:1.1.1@sha256:426bd1d0792a824bf9bb5d5884615591e72906bcd2fd2b3f004850ab2cf807d4
