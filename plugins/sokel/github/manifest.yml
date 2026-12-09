@@ -4,18 +4,39 @@ plugin:
   label: GitHub
   name: github
   org: sokel
-  version: v1.0.3
+  version: v1.1.0
+  icon: brand:github
 credential:
   fields:
   - desc: GitHub Enterprise Server 填根地址（如 https://github.example.com，**不用带 /api/v3**，插件会补）；留空 = github.com
     label: GitHub 地址
     name: base_url
     type: text
-  - desc: 个人访问令牌。经典令牌勾 repo（私有仓库）与 workflow（触发 Actions）；细粒度令牌按仓库授权，至少给 Contents/Issues/Pull requests 读写，要回写检查结果再加 Commit statuses 与 Checks。建议专建一个机器人账号
+  - desc: Personal access token. Configure either this token or all three GitHub App fields.
     label: 访问令牌
     name: token
-    required: true
     type: secret
+  - desc: The GitHub App client ID (preferred) or application ID.
+    label: GitHub App issuer
+    name: app_issuer
+    type: text
+  - desc: The numeric ID of the GitHub App installation that grants this credential access to its repositories.
+    label: Installation ID
+    name: installation_id
+    type: text
+  - desc: The GitHub App private key. Paste single-line base64-encoded PEM in the form, or provide full PEM through the credentials API.
+    label: GitHub App private key
+    name: app_private_key
+    type: secret
+  - desc: Enable the repository_changed webhook with a configured secret for state reconciliation.
+    label: Emit repository change signals
+    name: repository_changes
+    options:
+    - label: 'false'
+      value: 'false'
+    - label: 'true'
+      value: 'true'
+    type: select
   - desc: 平台代收 webhook 用：GitHub 仓库 Settings→Webhooks 里填的 Secret，两边一致才收（**HMAC-SHA256 验签**）。不用 webhook 可留空
     label: Webhook Secret
     name: webhook_secret
@@ -426,6 +447,38 @@ events:
     type: string
   id: release_published
   label: 有新发布
+- desc: Signed webhook signal to refresh an issue, pull request, commit, or release from GitHub.
+  fields:
+  - desc: owner/repo
+    label: 仓库
+    name: repo
+    required: true
+    type: string
+  - desc: GitHub event name, such as issues, pull_request, pull_request_review, check_run, or workflow_run.
+    label: Webhook event
+    name: kind
+    required: true
+    type: string
+  - desc: GitHub event action, if the event type provides one.
+    label: Upstream action
+    name: action
+    type: string
+  - desc: Repository-local number when GitHub identifies a single issue or pull request.
+    goType: int
+    label: Issue or PR number
+    name: number
+    type: number
+  - desc: Commit to reconcile when the delivery identifies one. Read current state before acting.
+    label: Affected commit
+    name: head_sha
+    type: string
+  - desc: GitHub delivery ID, stable across redelivery.
+    label: Delivery ID
+    name: delivery_id
+    required: true
+    type: string
+  id: repository_changed
+  label: Repository changed
 - desc: Actions 跑挂了（只在结论是 failure 时触发，取消与跳过不算）
   fields:
   - desc: owner/repo
@@ -661,7 +714,7 @@ operations:
     name: has_more
     type: boolean
   timeoutSec: 60
-- desc: Checks API：带标题/markdown 摘要/行内注解的检查结果（比「提交状态」富，但要 App 或细粒度令牌）
+- desc: Checks API：带标题、Markdown 摘要和行内注解的检查结果。使用 GitHub App 凭证，给应用授予 Checks 写权限。
   id: check_run_create
   inputs:
   - desc: owner/repo 形态（如 sokel-dev/sokel-plugin-sdk，即仓库地址里域名后那段）
@@ -824,6 +877,82 @@ operations:
     label: 还有下一页
     name: has_more
     type: boolean
+- desc: Read check runs for one exact commit, including GitHub Actions and external check providers.
+  id: commit_checks_list
+  inputs:
+  - desc: owner/repo 形态（如 sokel-dev/sokel-plugin-sdk，即仓库地址里域名后那段）
+    label: 仓库
+    name: repo
+    required: true
+    type: string
+  - desc: Full 40-character commit SHA, such as head_sha from pr_get.
+    label: Commit SHA
+    name: sha
+    required: true
+    type: string
+  - desc: 默认 1；每页 50 条
+    goType: int
+    label: 页码
+    name: page
+    type: number
+  label: List commit check runs
+  outputs:
+  - fields:
+    - desc: Stable upstream ID as a decimal string, preserving full precision.
+      label: Check ID
+      name: id
+      required: true
+      type: string
+    - desc: Display name defined by the check provider.
+      label: Check name
+      name: name
+      required: true
+      type: string
+    - desc: ID of the GitHub App reporting the check, or zero if unavailable.
+      goType: int
+      label: App ID
+      name: app_id
+      required: true
+      type: number
+    - desc: Slug of the GitHub App that reported the check.
+      label: App slug
+      name: app_slug
+      required: true
+      type: string
+    - desc: GitHub execution state, for example queued, in_progress, or completed.
+      label: Progress
+      name: status
+      required: true
+      type: string
+    - desc: GitHub result, empty while a check is pending. The repository decides whether each result satisfies its protection rules.
+      label: Conclusion
+      name: conclusion
+      required: true
+      type: string
+    - desc: GitHub timestamp, empty until completion.
+      label: Completed at
+      name: completed_at
+      required: true
+      type: string
+    - desc: Link to the check run on GitHub.
+      label: Check URL
+      name: url
+      required: true
+      type: string
+    goType: CommitCheck
+    label: Check runs
+    name: checks
+    required: true
+    type: array
+  - goType: int
+    label: 本页条数
+    name: count
+    required: true
+    type: number
+  - desc: '**翻页看它**——GitHub 不回总数，正好 50 条并不代表翻完了'
+    label: 还有下一页
+    name: has_more
+    type: boolean
 - desc: 在某个提交上挂一条状态（PR 页面下方那排 ✓/✗），机器人把结论写回 GitHub 的最简方式
   id: commit_status_create
   inputs:
@@ -874,6 +1003,71 @@ operations:
     name: context
     required: true
     type: string
+- desc: Read legacy status contexts for one exact commit, newest first.
+  id: commit_statuses_list
+  inputs:
+  - desc: owner/repo 形态（如 sokel-dev/sokel-plugin-sdk，即仓库地址里域名后那段）
+    label: 仓库
+    name: repo
+    required: true
+    type: string
+  - desc: Full 40-character commit SHA, such as head_sha from pr_get.
+    label: Commit SHA
+    name: sha
+    required: true
+    type: string
+  - desc: 默认 1；每页 50 条
+    goType: int
+    label: 页码
+    name: page
+    type: number
+  label: List commit statuses
+  outputs:
+  - fields:
+    - desc: Stable upstream ID as a decimal string, preserving full precision.
+      label: Status ID
+      name: id
+      required: true
+      type: string
+    - desc: Status context named by its publisher. Several entries may report the same context.
+      label: Context
+      name: context
+      required: true
+      type: string
+    - desc: GitHub state, such as pending, success, error, or failure.
+      label: State
+      name: state
+      required: true
+      type: string
+    - desc: Login of the user or bot that reported the status.
+      label: Publisher
+      name: creator
+      required: true
+      type: string
+    - desc: GitHub timestamp when the record was created.
+      label: Created at
+      name: created_at
+      required: true
+      type: string
+    - desc: Details link supplied by the status publisher, if present.
+      label: Status link
+      name: target_url
+      required: true
+      type: string
+    goType: CommitStatus
+    label: Commit statuses
+    name: statuses
+    required: true
+    type: array
+  - goType: int
+    label: 本页条数
+    name: count
+    required: true
+    type: number
+  - desc: '**翻页看它**——GitHub 不回总数，正好 50 条并不代表翻完了'
+    label: 还有下一页
+    name: has_more
+    type: boolean
 - desc: 列出某个分支上的提交
   id: commits_list
   inputs:
@@ -2238,6 +2432,72 @@ operations:
     name: url
     required: true
     type: string
+- desc: Read submitted, dismissed, and pending review records in GitHub order.
+  id: pr_reviews_list
+  inputs:
+  - desc: owner/repo 形态（如 sokel-dev/sokel-plugin-sdk，即仓库地址里域名后那段）
+    label: 仓库
+    name: repo
+    required: true
+    type: string
+  - desc: The pull request number in the repository.
+    goType: int
+    label: Pull request number
+    name: number
+    required: true
+    type: number
+  - desc: 默认 1；每页 50 条
+    goType: int
+    label: 页码
+    name: page
+    type: number
+  label: List pull request reviews
+  outputs:
+  - fields:
+    - desc: Stable upstream ID as a decimal string, preserving full precision.
+      label: Review ID
+      name: id
+      required: true
+      type: string
+    - desc: Login of the reviewer, empty if unavailable.
+      label: Reviewer
+      name: reviewer
+      required: true
+      type: string
+    - desc: GitHub state, such as APPROVED, CHANGES_REQUESTED, COMMENTED, DISMISSED, or PENDING.
+      label: Review state
+      name: state
+      required: true
+      type: string
+    - desc: Commit associated with this review.
+      label: Reviewed commit
+      name: commit_sha
+      required: true
+      type: string
+    - desc: GitHub timestamp, empty for a pending review.
+      label: Submitted at
+      name: submitted_at
+      required: true
+      type: string
+    - desc: Link to the review on GitHub.
+      label: Review URL
+      name: url
+      required: true
+      type: string
+    goType: PRReview
+    label: Reviews
+    name: reviews
+    required: true
+    type: array
+  - goType: int
+    label: 本页条数
+    name: count
+    required: true
+    type: number
+  - desc: '**翻页看它**——GitHub 不回总数，正好 50 条并不代表翻完了'
+    label: 还有下一页
+    name: has_more
+    type: boolean
 - desc: 改标题/正文/目标分支/状态；草稿转正式也在这
   id: pr_update
   inputs:
@@ -3188,4 +3448,4 @@ operations:
 deployment:
   targets:
   - kind: container
-    ref: ghcr.io/sokel-dev/sokel-plugin-github:1.0.3@sha256:a602a06a1a090db8fd56b92e5dc5babf29256e0474c31ee2764f7ea055096cd3
+    ref: ghcr.io/sokel-dev/sokel-plugin-github:1.1.0@sha256:f721357af68fd633f39a1160e729d4e8730b994acdb05a01c9c5a21796eddc9b
