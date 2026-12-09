@@ -26,6 +26,16 @@ test('explicit categories override exact-ref migration and preserve future categ
   assert.deepEqual(C.categoryIds(plugin('__proto__')), ['uncategorized']);
 });
 
+test('AI & models search finds the official MiniMax provider by name', () => {
+  const index = C.createIndex([
+    plugin('sokel/minimax', { label: 'MiniMax', capabilities: ['llm/chat', 'speech'] }),
+    plugin('other/minimax', { label: 'MiniMax', capabilities: ['llm/chat'] }),
+  ]);
+  for (const lang of ['zh', 'en']) {
+    assert.deepEqual(refs(C.query(index, { q: 'minimax', category: 'ai' }, lang)), ['sokel/minimax']);
+  }
+});
+
 test('business categories and platform capabilities are independent dimensions', () => {
   const index = C.createIndex([
     plugin('sokel/github', { capabilities: [] }),

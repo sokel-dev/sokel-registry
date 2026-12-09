@@ -55,6 +55,7 @@
     'sokel/litellm-catalog': ['ai'],
     'sokel/mastodon': ['social'],
     'sokel/memory': ['data'],
+    'sokel/minimax': ['ai'],
     'sokel/mysql': ['data'],
     'sokel/notion': ['productivity'],
     'sokel/ollama': ['ai'],
