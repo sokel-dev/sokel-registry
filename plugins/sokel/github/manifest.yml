@@ -4,7 +4,7 @@ plugin:
   label: GitHub
   name: github
   org: sokel
-  version: v1.1.0
+  version: v1.1.1
   icon: brand:github
 credential:
   fields:
@@ -3448,4 +3448,4 @@ operations:
 deployment:
   targets:
   - kind: container
-    ref: ghcr.io/sokel-dev/sokel-plugin-github:1.1.0@sha256:f721357af68fd633f39a1160e729d4e8730b994acdb05a01c9c5a21796eddc9b
+    ref: ghcr.io/sokel-dev/sokel-plugin-github:1.1.1@sha256:8e5c69fe235ae72b00f45d3797b8b6cda84fc578e718c365f755420cc42753d3
