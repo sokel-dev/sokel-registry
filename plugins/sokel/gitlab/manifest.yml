@@ -4,7 +4,8 @@ plugin:
   label: GitLab
   name: gitlab
   org: sokel
-  version: v1.0.3
+  version: v1.1.0
+  icon: brand:gitlab
 credential:
   fields:
   - desc: 自建实例填根地址（如 https://git.example.com）；留空 = gitlab.com
@@ -20,6 +21,19 @@ credential:
     label: Webhook Secret
     name: webhook_secret
     type: secret
+  - desc: GitLab 19 signing token beginning with whsec_. When set, each delivery must have a valid signature.
+    label: Webhook signing token
+    name: webhook_signing_token
+    type: secret
+  - desc: Enable repository_changed for authenticated webhooks. Older GitLab versions can send deliveries without a delivery ID.
+    label: Emit project change signals
+    name: repository_changes
+    options:
+    - label: 'false'
+      value: 'false'
+    - label: 'true'
+      value: 'true'
+    type: select
   - desc: path 形态逗号分隔（如 backend/server,infra/deploy）。**填了才启动事件源**：新提交/新 MR/合并/新 Issue/流水线失败 会触发工作流（轮询，约 1 分钟延迟；要零延迟用 GitLab Webhook 指平台的 Webhook 触发器）
     label: 事件盯哪些项目
     name: watch_projects
@@ -318,6 +332,38 @@ events:
     type: string
   id: pipeline_failed
   label: 流水线失败
+- desc: Authenticated webhook signal to refresh current project state from GitLab.
+  fields:
+  - desc: path 形态（group/name）
+    label: 项目
+    name: project
+    required: true
+    type: string
+  - desc: GitLab event kind, such as issue, merge_request, pipeline, release or deployment.
+    label: Webhook event
+    name: kind
+    required: true
+    type: string
+  - desc: Action or state reported in this delivery.
+    label: Upstream action
+    name: action
+    type: string
+  - desc: Project-local number, if the delivery identifies an issue or merge request.
+    goType: int
+    label: Issue or MR number
+    name: iid
+    type: number
+  - desc: Git revision touched by the delivery, if available.
+    label: Affected commit
+    name: head_sha
+    type: string
+  - desc: GitLab webhook-id or Idempotency-Key. Older authenticated deliveries use a fingerprint of the event type and exact request body.
+    label: Delivery ID
+    name: delivery_id
+    required: true
+    type: string
+  id: repository_changed
+  label: Project changed
 operations:
 - id: branches_list
   inputs:
@@ -784,6 +830,33 @@ operations:
     required: true
     type: number
   timeoutSec: 60
+- desc: Read GitLab's reported approval state and reviewer identities.
+  id: mr_approvals_get
+  inputs:
+  - desc: 数字 ID 或路径（如 backend/server，即仓库地址里域名后那段）
+    label: 项目
+    name: project
+    required: true
+    type: string
+  - desc: Project-local number, for example 42 for !42.
+    goType: int
+    label: Merge request number
+    name: iid
+    required: true
+    type: number
+  label: Get merge request approvals
+  outputs:
+  - desc: Approval state reported by the GitLab instance. Editions differ, and branch protection continues to apply.
+    label: Reported approval state
+    name: approved
+    required: true
+    type: boolean
+  - desc: GitLab usernames listed as having approved the merge request.
+    itemType: string
+    label: Approving users
+    name: approved_by
+    required: true
+    type: array
 - desc: 给 MR 投一个批准票。**注意这是以凭证那个账号的身份批的**——别让它替人做决定
   id: mr_approve
   inputs:
@@ -960,6 +1033,90 @@ operations:
     required: true
     type: number
   timeoutSec: 60
+- desc: Read a merge request's current head commit, pipeline and detailed merge status.
+  id: mr_get
+  inputs:
+  - desc: 数字 ID 或路径（如 backend/server，即仓库地址里域名后那段）
+    label: 项目
+    name: project
+    required: true
+    type: string
+  - desc: Project-local number, for example 42 for !42.
+    goType: int
+    label: Merge request number
+    name: iid
+    required: true
+    type: number
+  label: Get merge request
+  outputs:
+  - fields:
+    - desc: Merge request number in this project.
+      goType: int
+      label: Merge request number
+      name: iid
+      required: true
+      type: number
+    - desc: Current merge request title.
+      label: Title
+      name: title
+      required: true
+      type: string
+    - desc: GitLab state, such as opened, closed or merged.
+      label: State
+      name: state
+      required: true
+      type: string
+    - desc: Current source commit. Use it as expect_sha when requesting a merge.
+      label: Source commit
+      name: head_sha
+      required: true
+      type: string
+    - desc: Whether the merge request is still a draft.
+      label: Draft
+      name: draft
+      required: true
+      type: boolean
+    - desc: GitLab's merge result or blocker. An empty value means the instance did not provide it.
+      label: Detailed merge status
+      name: detailed_merge_status
+      required: true
+      type: string
+    - desc: Name of the source branch.
+      label: Source branch
+      name: source_branch
+      required: true
+      type: string
+    - desc: Name of the destination branch.
+      label: Target branch
+      name: target_branch
+      required: true
+      type: string
+    - desc: GitLab's pipeline for this merge request. Zero means it has not reported one.
+      goType: int
+      label: Head pipeline ID
+      name: head_pipeline_id
+      required: true
+      type: number
+    - desc: The pipeline's commit can differ from the source commit for merged-result pipelines.
+      label: Pipeline commit
+      name: head_pipeline_sha
+      required: true
+      type: string
+    - desc: GitLab's pipeline status or an empty value if unavailable.
+      label: Head pipeline status
+      name: head_pipeline_status
+      required: true
+      type: string
+    - desc: Link to the merge request in GitLab.
+      label: Merge request URL
+      name: web_url
+      required: true
+      type: string
+    goType: MergeRequestDetails
+    label: Merge request
+    name: mr
+    required: true
+    type: json
 - id: mr_list
   inputs:
   - desc: 数字 ID 或路径（如 backend/server，即仓库地址里域名后那段）
@@ -1064,6 +1221,10 @@ operations:
     label: 等流水线过了再合
     name: when_pipeline_succeeds
     type: boolean
+  - desc: The checked source commit. GitLab rejects the merge if the merge request head changes.
+    label: Expected head commit
+    name: expect_sha
+    type: string
   label: 合并 MR
   outputs:
   - label: 合并后状态
@@ -1099,6 +1260,70 @@ operations:
     name: note_id
     required: true
     type: number
+- desc: Read pipelines explicitly associated with a merge request, including merged-result pipelines.
+  id: mr_pipelines_list
+  inputs:
+  - desc: 数字 ID 或路径（如 backend/server，即仓库地址里域名后那段）
+    label: 项目
+    name: project
+    required: true
+    type: string
+  - desc: Project-local number, for example 42 for !42.
+    goType: int
+    label: Merge request number
+    name: iid
+    required: true
+    type: number
+  - desc: 默认 1；每页 50 条
+    goType: int
+    label: 页码
+    name: page
+    type: number
+  label: List merge request pipelines
+  outputs:
+  - fields:
+    - goType: int
+      label: ID
+      name: id
+      required: true
+      type: number
+    - label: 状态
+      name: status
+      required: true
+      type: string
+    - label: 分支
+      name: ref
+      required: true
+      type: string
+    - label: 提交
+      name: sha
+      type: string
+    - label: 页面地址
+      name: web_url
+      required: true
+      type: string
+    - label: 创建时间
+      name: created_at
+      type: string
+    goType: Pipeline
+    label: 流水线列表
+    name: pipelines
+    required: true
+    type: array
+  - goType: int
+    label: 本页条数
+    name: count
+    required: true
+    type: number
+  - desc: GitLab 报的**全部**条数（不是本页）。0 = 上游没给这个头（超大结果集时会省略）
+    goType: int
+    label: 总数
+    name: total
+    type: number
+  - desc: '**翻页看它,别看本页条数**——正好 50 条并不代表翻完了'
+    label: 还有下一页
+    name: has_more
+    type: boolean
 - desc: 改标题/正文、加减标签、关闭或重开、转草稿。只填要改的，其余不动
   id: mr_update
   inputs:
@@ -1488,4 +1713,4 @@ operations:
 deployment:
   targets:
   - kind: container
-    ref: ghcr.io/sokel-dev/sokel-plugin-gitlab:1.0.3@sha256:bedbd775a918ecfcbf89d5316f895a3e51f3b1f2a5f0331cf34fa0fef3435086
+    ref: ghcr.io/sokel-dev/sokel-plugin-gitlab:1.1.0@sha256:be5a0c3eceedd85df3009803d62155e962ebcb5f92dc975b7ff46127ea513fd8
