@@ -2,7 +2,8 @@
 plugin:
   org: sokel
   name: yunxin
-  version: v1.0.0
+  version: v1.0.1
+  icon: icon.png
   label: 网易云信 AIHub
   desc: 接入网易云信大模型 API，支持对话、流式输出和模型发现。
   doc: README.md
