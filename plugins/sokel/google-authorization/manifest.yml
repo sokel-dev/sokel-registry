@@ -1,0 +1,218 @@
+plugin:
+  desc: Verify Google sign-in and authorize Sokel business plugins
+  doc: README.md
+  icon: icon.svg
+  label: Google Authorization
+  name: google-authorization
+  org: sokel
+  version: v0.2.0
+operations:
+- id: auth_provider_v1_describe
+  internal: true
+  label: Describe authorization capabilities
+  outputs:
+  - label: Provider identifier
+    name: provider
+    required: true
+    type: string
+  - label: Platform login supported
+    name: login
+    required: true
+    type: boolean
+  - label: Business authorization supported
+    name: credentials
+    required: true
+    type: boolean
+  timeoutSec: 5
+- id: auth_provider_v1_check
+  inputs:
+  - label: Client registration fingerprint
+    name: registration
+    required: true
+    type: string
+  internal: true
+  label: Check Google authorization connectivity
+  outputs:
+  - label: Client registration matches
+    name: registration_matches
+    required: true
+    type: boolean
+  - label: Google token endpoint reachable
+    name: upstream_reachable
+    required: true
+    type: boolean
+  timeoutSec: 7
+- id: auth_provider_v1_begin
+  inputs:
+  - label: Client registration fingerprint
+    name: registration
+    required: true
+    type: string
+  - label: Signed authorization state
+    name: state
+    required: true
+    type: string
+  - label: Space-delimited OAuth scopes
+    name: scopes
+    required: true
+    type: string
+  - label: S256 PKCE challenge
+    name: code_challenge
+    type: string
+  internal: true
+  label: Create Google consent URL
+  outputs:
+  - label: Browser consent URL
+    name: url
+    required: true
+    type: string
+  timeoutSec: 5
+- id: auth_provider_v1_exchange
+  inputs:
+  - label: Client registration fingerprint
+    name: registration
+    required: true
+    type: string
+  - label: Authorization code
+    name: code
+    required: true
+    type: secret
+  - label: PKCE verifier
+    name: code_verifier
+    type: secret
+  internal: true
+  label: Exchange Google authorization code
+  outputs:
+  - label: Access token
+    name: access_token
+    required: true
+    type: secret
+  - label: Refresh token
+    name: refresh_token
+    type: secret
+  - label: Expiry in seconds
+    name: expires_in
+    required: true
+    type: number
+  - label: Space-delimited OAuth scopes
+    name: scopes
+    type: string
+  timeoutSec: 15
+- id: auth_provider_v1_refresh
+  inputs:
+  - label: Client registration fingerprint
+    name: registration
+    required: true
+    type: string
+  - label: Refresh token
+    name: refresh_token
+    required: true
+    type: secret
+  internal: true
+  label: Refresh Google access token
+  outputs:
+  - label: Access token
+    name: access_token
+    required: true
+    type: secret
+  - label: Refresh token
+    name: refresh_token
+    type: secret
+  - label: Expiry in seconds
+    name: expires_in
+    required: true
+    type: number
+  - label: Space-delimited OAuth scopes
+    name: scopes
+    type: string
+  timeoutSec: 15
+- id: auth_provider_v1_revoke
+  inputs:
+  - label: Client registration fingerprint
+    name: registration
+    required: true
+    type: string
+  - label: Refresh token
+    name: refresh_token
+    required: true
+    type: secret
+  internal: true
+  label: Revoke Google grant
+  outputs:
+  - label: Grant revoked
+    name: revoked
+    required: true
+    type: boolean
+  timeoutSec: 15
+- id: auth_provider_v1_login_begin
+  inputs:
+  - label: Client registration fingerprint
+    name: registration
+    required: true
+    type: string
+  - label: Signed sign-in state
+    name: state
+    required: true
+    type: string
+  - label: OIDC nonce
+    name: nonce
+    required: true
+    type: string
+  - label: S256 PKCE challenge
+    name: code_challenge
+    required: true
+    type: string
+  internal: true
+  label: Create Google sign-in URL
+  outputs:
+  - label: Browser sign-in URL
+    name: url
+    required: true
+    type: string
+  timeoutSec: 5
+- id: auth_provider_v1_login_exchange
+  inputs:
+  - label: Client registration fingerprint
+    name: registration
+    required: true
+    type: string
+  - label: Authorization code
+    name: code
+    required: true
+    type: secret
+  - label: PKCE verifier
+    name: code_verifier
+    required: true
+    type: secret
+  - label: Expected OIDC nonce
+    name: nonce
+    required: true
+    type: string
+  - label: Required Google Workspace domain
+    name: hosted_domain
+    type: string
+  internal: true
+  label: Verify Google sign-in identity
+  outputs:
+  - label: Verified Google subject
+    name: subject
+    required: true
+    type: string
+  - label: Google account email
+    name: email
+    required: true
+    type: string
+  - label: Google verified email ownership
+    name: email_verified
+    required: true
+    type: boolean
+  - label: Google account display name
+    name: name
+    type: string
+  timeoutSec: 15
+codegen:
+- lang: go
+deployment:
+  targets:
+  - kind: container
+    ref: ghcr.io/sokel-dev/sokel-plugin-google-authorization:0.2.0@sha256:6e47a9a78be76b6c3393e10e3e8159b0d042b0a2d1d7456fe07bc3d7858d7b58
